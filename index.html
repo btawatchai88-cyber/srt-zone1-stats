@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>สถิติผู้โดยสารและรายได้ · กองจัดการเดินรถเขต 1</title>
+
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- 1. Header -->
+    <header class="bg-indigo-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
+                    <i data-lucide="train-front" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">ระบบจัดเก็บสถิติผู้โดยสารและรายได้สถานีรถไฟ</h1>
+                    <p class="text-xs text-indigo-200">สังกัด กองจัดการเดินรถเขต 1</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- ป้ายสถานะ -->
+                <span id="syncModeBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                    <span id="syncModeDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="syncModeText">LocalStorage พร้อมใช้งาน</span>
+                </span>
+
+                <!-- ปุ่มซิงก์ข้อมูล (เมื่อเชื่อม Cloud) -->
+                <button id="btnSyncCloud" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors cursor-pointer"
+                    title="ดึง/ซิงก์ข้อมูลล่าสุดจาก Google Sheets">
+                    <i data-lucide="refresh-cw" id="syncIcon" class="w-4 h-4"></i>
+                    <span>ซิงก์</span>
+                </button>
+
+                <!-- ปุ่มตั้งค่า Google Sheets -->
+                <button id="btnCloudSettings" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors cursor-pointer">
+                    <i data-lucide="sheet" class="w-4 h-4"></i>
+                    <span>Google Sheets</span>
+                </button>
+
+                <!-- ปุ่มจัดการสถานี -->
+                <button id="btnManageStations" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors cursor-pointer">
+                    <i data-lucide="map-pin" class="w-4 h-4"></i>
+                    <span>จัดการสถานี</span>
+                </button>
+
+                <!-- ปุ่มพกพาข้ามแพลตฟอร์ม (สำรอง/นำเข้า JSON & PWA) -->
+                <button id="btnPortability" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-800 hover:bg-indigo-700 text-white border border-indigo-400/30 transition-colors cursor-pointer"
+                    title="สำรอง/นำเข้าข้อมูล JSON และติดตั้งเป็นแอปบนทุกแพลตฟอร์ม">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>พกพา / สำรอง</span>
+                </button>
+
+                <!-- ปุ่มส่งออก CSV -->
+                <button id="btnExportCSV" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors cursor-pointer">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>ส่งออก CSV</span>
+                </button>
+
+                <!-- ปุ่มล้างข้อมูลทั้งหมด -->
+                <button id="btnClearAll" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-red-600 text-white border border-white/20 hover:border-red-500 transition-colors cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>ล้างข้อมูลทั้งหมด</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 2. Summary KPI Cards (4 การ์ด) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- การ์ด 1: ผู้โดยสารรวม -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">ผู้โดยสารรวม (ตามตัวกรอง)</span>
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-900 flex items-center justify-center">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-baseline gap-1.5">
+                    <span id="kpiTotalPax" class="text-2xl sm:text-3xl font-bold text-indigo-900">0</span>
+                    <span class="text-xs font-medium text-slate-500">คน</span>
+                </div>
+                <p id="kpiTotalRecords" class="mt-1 text-xs text-slate-400">จาก 0 รายการ</p>
+            </div>
+
+            <!-- การ์ด 2: รายได้รวม -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">รายได้รวม (ตามตัวกรอง)</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                        <i data-lucide="banknote" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-baseline gap-1">
+                    <span id="kpiTotalRevenue" class="text-2xl sm:text-3xl font-bold text-emerald-700">฿0.00</span>
+                </div>
+                <p id="kpiAvgFare" class="mt-1 text-xs text-slate-400">เฉลี่ย ฿0.00 / คน</p>
+            </div>
+
+            <!-- การ์ด 3: สถิติเฉพาะวันนี้ -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">สถิติเฉพาะวันนี้</span>
+                    <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-baseline gap-1.5">
+                    <span id="kpiTodayPax" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+                    <span class="text-xs font-medium text-slate-500">คน</span>
+                </div>
+                <p id="kpiTodayRevenue" class="mt-1 text-xs font-medium text-emerald-600">รายได้ ฿0.00</p>
+            </div>
+
+            <!-- การ์ด 4: สถานีที่มีรายได้สูงสุด -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">สถานีที่มีรายได้สูงสุด</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="award" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <span id="kpiTopStation" class="text-lg font-bold text-indigo-900 truncate block">-</span>
+                </div>
+                <p id="kpiTopStationRev" class="mt-1 text-xs font-medium text-emerald-700">฿0.00</p>
+            </div>
+        </section>
+
+        <!-- 3. ฟอร์มบันทึกสถิติประจำวัน & 4. กราฟ Interactive -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- ฟอร์ม (4 คอลัมน์) -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-900 text-white flex items-center justify-center">
+                            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                        </div>
+                        <h2 id="formTitle" class="text-base font-bold text-indigo-900">บันทึกสถิติประจำวัน</h2>
+                    </div>
+                    <button id="btnCancelEdit" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-red-600 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors cursor-pointer">
+                        ยกเลิกการแก้ไข
+                    </button>
+                </div>
+
+                <form id="statsForm" class="space-y-4 flex-1 flex flex-col">
+                    <input type="hidden" id="editRecordId" value="">
+
+                    <!-- วันที่ และ สังกัด -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="inputDate" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">วันที่</label>
+                            <input type="date" id="inputDate" required
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-900 focus:border-indigo-900 transition-all">
+                        </div>
+                        <div>
+                            <label for="inputUnit" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">สังกัด</label>
+                            <select id="inputUnit" required
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-900 focus:border-indigo-900 transition-all cursor-pointer">
+                                <option value="สดร.กท.">สดร.กท.</option>
+                                <option value="สดร.ฉท.">สดร.ฉท.</option>
+                                <option value="สดร.สม.">สดร.สม.</option>
+                                <option value="นสน.กภ.">นสน.กภ.</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- สถานีรถไฟ -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inputStation" class="block text-xs sm:text-sm font-medium text-slate-700">สถานีรถไฟ</label>
+                            <button id="btnQuickAddStation" type="button"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 px-2 py-0.5 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                <span>เพิ่มสถานี</span>
+                            </button>
+                        </div>
+                        <select id="inputStation" required
+                            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-900 focus:border-indigo-900 transition-all cursor-pointer">
+                        </select>
+                    </div>
+
+                    <!-- จำนวนผู้โดยสาร (ช่องเดียว) และ รายได้ค่าโดยสาร -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="inputPassengers" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">จำนวนผู้โดยสาร (คน)</label>
+                            <input type="number" id="inputPassengers" min="0" step="1" placeholder="0" required
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-900 focus:border-indigo-900 transition-all">
+                        </div>
+                        <div>
+                            <label for="inputRevenue" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">รายได้ค่าโดยสาร (บาท)</label>
+                            <input type="number" id="inputRevenue" min="0" step="0.01" placeholder="0.00" required
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 transition-all">
+                        </div>
+                    </div>
+
+                    <!-- หมายเหตุ -->
+                    <div>
+                        <label for="inputNote" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">หมายเหตุ</label>
+                        <input type="text" id="inputNote" placeholder="เช่น ผู้โดยสารหนาแน่นช่วงเช้า / ปิดยอดตรงเวลา"
+                            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-900 focus:border-indigo-900 transition-all">
+                    </div>
+
+                    <!-- ปุ่มบันทึก -->
+                    <div class="pt-2 mt-auto">
+                        <button type="submit" id="btnSubmit"
+                            class="w-full py-3 px-4 bg-indigo-900 hover:bg-indigo-800 text-white font-semibold text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span id="btnSubmitText">บันทึกสถิติ</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- กราฟ Chart.js (8 คอลัมน์) -->
+            <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- กราฟแท่ง: รายได้แยกตามสถานี -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                    <div class="mb-4">
+                        <h3 class="text-base font-bold text-indigo-900">รายได้แยกตามสถานี (บาท)</h3>
+                        <p class="text-xs text-slate-500">เปรียบเทียบยอดรายได้รวมตามตัวกรองปัจจุบัน</p>
+                    </div>
+                    <div class="relative flex-1 min-h-[260px] flex items-center justify-center">
+                        <canvas id="revenueChart"></canvas>
+                        <div id="revenueChartEmpty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400">
+                            <i data-lucide="bar-chart-3" class="w-10 h-10 mb-2 opacity-35"></i>
+                            <span class="text-xs">ยังไม่มีข้อมูลสำหรับแสดงกราฟ</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- กราฟเส้น: แนวโน้มจำนวนผู้โดยสาร 7 วันย้อนหลัง -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                    <div class="mb-4">
+                        <h3 class="text-base font-bold text-indigo-900">แนวโน้มผู้โดยสาร 7 วันย้อนหลัง</h3>
+                        <p class="text-xs text-slate-500">จำนวนผู้โดยสารรวมรายวัน (คน)</p>
+                    </div>
+                    <div class="relative flex-1 min-h-[260px]">
+                        <canvas id="paxTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. ตารางรายการสถิติย้อนหลัง -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-indigo-900">รายการสถิติย้อนหลัง</h2>
+                    <p class="text-xs text-slate-500">กรองข้อมูลตามสังกัด สถานี เดือน หรือคำค้นหา พร้อมแก้ไขและลบรายการได้ทันที</p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+                    <!-- กรองสังกัด -->
+                    <select id="filterUnit"
+                        class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50/50 focus:outline-none focus:ring-2 focus:ring-indigo-900 cursor-pointer">
+                        <option value="all">ทุกสังกัด</option>
+                        <option value="สดร.กท.">สดร.กท.</option>
+                        <option value="สดร.ฉท.">สดร.ฉท.</option>
+                        <option value="สดร.สม.">สดร.สม.</option>
+                        <option value="นสน.กภ.">นสน.กภ.</option>
+                    </select>
+
+                    <!-- กรองสถานี -->
+                    <select id="filterStation"
+                        class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50/50 focus:outline-none focus:ring-2 focus:ring-indigo-900 cursor-pointer">
+                        <option value="all">ทุกสถานีในเขต 1</option>
+                    </select>
+
+                    <!-- กรองเดือน -->
+                    <input type="month" id="filterMonth"
+                        class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50/50 focus:outline-none focus:ring-2 focus:ring-indigo-900">
+
+                    <!-- ค้นหา -->
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" placeholder="ค้นหาหมายเหตุ/สังกัด/สถานี..."
+                            class="w-full sm:w-56 pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50/50 focus:outline-none focus:ring-2 focus:ring-indigo-900">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Container -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3.5 px-5 font-semibold">วันที่</th>
+                            <th class="py-3.5 px-4 font-semibold">สถานี</th>
+                            <th class="py-3.5 px-4 font-semibold">สังกัด</th>
+                            <th class="py-3.5 px-4 font-semibold text-right">ผู้โดยสาร (คน)</th>
+                            <th class="py-3.5 px-4 font-semibold text-right">รายได้ (บาท)</th>
+                            <th class="py-3.5 px-4 font-semibold">หมายเหตุ</th>
+                            <th class="py-3.5 px-5 font-semibold text-center w-24">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="statsTableBody" class="divide-y divide-slate-100 text-sm">
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="tableEmptyState" class="hidden py-12 px-4 text-center">
+                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="inbox" class="w-6 h-6"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-700">ไม่พบรายการสถิติ</p>
+                <p class="text-xs text-slate-400 mt-1">ลองบันทึกข้อมูลใหม่ หรือเปลี่ยนเงื่อนไขตัวกรอง</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <p>ระบบจัดเก็บสถิติผู้โดยสารและรายได้สถานีรถไฟ · สังกัด กองจัดการเดินรถเขต 1</p>
+            <p id="footerModeText">จัดเก็บข้อมูลอัตโนมัติในเบราว์เซอร์ (LocalStorage)</p>
+        </div>
+    </footer>
+
+    <!-- Modal ตั้งค่า Google Sheets (ฐานข้อมูลกลาง) -->
+    <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                        <i data-lucide="sheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-indigo-900">ตั้งค่าฐานข้อมูลกลาง (Google Sheets)</h3>
+                        <p class="text-xs text-slate-500">เชื่อมผ่าน Google Apps Script Web App URL</p>
+                    </div>
+                </div>
+                <button id="btnCloseCloudModal" type="button" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-2">
+                <label for="inputCloudUrl" class="block text-xs sm:text-sm font-medium text-slate-700">Web App URL (/exec)</label>
+                <input type="url" id="inputCloudUrl" placeholder="https://script.google.com/macros/s/.../exec"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                <p id="cloudTestResult" class="text-xs hidden"></p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1">
+                <p class="font-semibold text-slate-800">หัวตารางชีต <code class="text-indigo-900">passenger_revenue_logs</code> (แถวที่ 1):</p>
+                <code class="block px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-mono">id | date | station | unit | passengers | revenue_thb | note | created_at</code>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <button id="btnUseLocalOnly" type="button"
+                    class="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer">
+                    ใช้ Local อย่างเดียว
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="btnTestCloud" type="button"
+                        class="px-3.5 py-2 text-xs sm:text-sm font-medium text-indigo-900 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer">
+                        ทดสอบเชื่อมต่อ
+                    </button>
+                    <button id="btnSaveCloudUrl" type="button"
+                        class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-colors cursor-pointer">
+                        บันทึกและซิงก์
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal จัดการรายชื่อสถานี -->
+    <div id="stationModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 flex flex-col max-h-[85vh]">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-900 text-white flex items-center justify-center">
+                        <i data-lucide="map-pin" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-indigo-900">จัดการรายชื่อสถานีรถไฟ</h3>
+                        <p class="text-xs text-slate-500">เพิ่มหรือลบสถานีสำหรับใช้ในฟอร์มและตัวกรอง</p>
+                    </div>
+                </div>
+                <button id="btnCloseStationModal" type="button" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- ฟอร์มเพิ่มสถานีใหม่ -->
+            <form id="addStationForm" class="mt-4 space-y-2.5">
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="newStationUnit" required
+                        class="sm:w-32 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 cursor-pointer">
+                        <option value="สดร.กท.">สดร.กท.</option>
+                        <option value="สดร.ฉท.">สดร.ฉท.</option>
+                        <option value="สดร.สม.">สดร.สม.</option>
+                        <option value="นสน.กภ.">นสน.กภ.</option>
+                    </select>
+                    <input type="text" id="newStationName" placeholder="พิมพ์ชื่อสถานี เช่น สถานีลพบุรี" required
+                        class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600">
+                    <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors shrink-0 cursor-pointer flex items-center justify-center gap-1">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>เพิ่ม</span>
+                    </button>
+                </div>
+            </form>
+            <p id="stationFormError" class="text-xs text-red-600 mt-1.5 hidden"></p>
+
+            <!-- รายการสถานีที่มีอยู่ -->
+            <div class="mt-4 flex-1 overflow-y-auto pr-1 space-y-2" id="stationListContainer"></div>
+
+            <div class="mt-5 pt-3 border-t border-slate-100 flex justify-end">
+                <button id="btnDoneStationModal" type="button"
+                    class="px-4 py-2 text-sm font-medium text-white bg-indigo-900 hover:bg-indigo-800 rounded-xl transition-colors cursor-pointer">
+                    เสร็จสิ้น
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal ยืนยันการลบ/ล้างข้อมูล (แทนการใช้ confirm()) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+            <div class="w-11 h-11 rounded-full bg-red-50 text-red-600 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <h3 id="confirmModalTitle" class="text-lg font-bold text-slate-900">ยืนยันการทำรายการ?</h3>
+            <p id="confirmModalDesc" class="text-sm text-slate-500 mt-1">การกระทำนี้ไม่สามารถย้อนกลับได้</p>
+            <div class="flex items-center justify-end gap-2.5 mt-6">
+                <button id="btnModalCancel" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer">ยกเลิก</button>
+                <button id="btnModalConfirm" type="button" class="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors cursor-pointer">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal พกพาข้ามแพลตฟอร์ม (JSON Backup/Restore & PWA) -->
+    <div id="portabilityModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-100 space-y-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-900 text-white flex items-center justify-center">
+                        <i data-lucide="share-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-indigo-900">ใช้งานและย้ายข้อมูลข้ามแพลตฟอร์ม</h3>
+                        <p class="text-xs text-slate-500">Windows · macOS · Linux · iOS · Android · Web</p>
+                    </div>
+                </div>
+                <button id="btnClosePortability" type="button" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- สำรองและนำเข้าข้อมูล JSON -->
+            <div class="space-y-2.5">
+                <h4 class="text-sm font-bold text-slate-800">1. สำรอง / ย้ายข้อมูลทั้งหมด (JSON)</h4>
+                <p class="text-xs text-slate-500">ส่งออกทั้งสถิติและรายชื่อสถานีที่ผูกกับสังกัด เพื่อย้ายไปเปิดบนเครื่องอื่นหรือแพลตฟอร์มอื่นโดยข้อมูลไม่หาย</p>
+                <div class="flex flex-wrap gap-2">
+                    <button id="btnExportJSON" type="button"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-900 hover:bg-indigo-800 text-white transition-colors cursor-pointer">
+                        <i data-lucide="file-json" class="w-4 h-4"></i>
+                        <span>ส่งออก JSON</span>
+                    </button>
+                    <label for="inputImportJSON"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>นำเข้า JSON</span>
+                    </label>
+                    <input type="file" id="inputImportJSON" accept=".json,application/json" class="sr-only">
+                </div>
+            </div>
+
+            <!-- การติดตั้งเป็นแอป (PWA) -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                <h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <i data-lucide="smartphone" class="w-4 h-4 text-emerald-600"></i>
+                    2. ติดตั้งเป็นแอปบนมือถือ / คอมพิวเตอร์ (PWA)
+                </h4>
+                <p id="pwaStatusText" class="text-xs text-slate-600">กำลังตรวจสอบสถานะการรองรับ PWA...</p>
+                <ul class="text-[11px] text-slate-500 list-disc list-inside space-y-0.5 pt-1">
+                    <li><strong>Android / Chrome / Edge:</strong> กดเมนู ⋮ หรือไอคอนติดตั้งบนแถบที่อยู่</li>
+                    <li><strong>iPhone / iPad (Safari):</strong> กดปุ่ม Share แล้วเลือก "Add to Home Screen"</li>
+                    <li><strong>เปิดจากไฟล์ตรง (file://):</strong> ใช้ได้ทันทีทุกเครื่อง แต่ควรส่งออก JSON สำรองไว้</li>
+                </ul>
+            </div>
+
+            <div class="flex justify-end">
+                <button id="btnDonePortability" type="button"
+                    class="px-4 py-2 text-sm font-medium text-white bg-indigo-900 hover:bg-indigo-800 rounded-xl transition-colors cursor-pointer">
+                    ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-indigo-950 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium border border-indigo-800">
+            <i data-lucide="check-circle-2" id="toastIcon" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toastMessage">บันทึกข้อมูลเรียบร้อยแล้ว</span>
+        </div>
+    </div>
+
+    <script>
+        // --- การตั้งค่าหลัก ---
+        const STORAGE_KEY = 'srt_zone1_stats_v1';
+        const STATIONS_KEY = 'srt_zone1_stations_v1';
+        const CLOUD_URL_KEY = 'srt_zone1_cloud_url_v1';
+        const DEFAULT_STATIONS = [
+            { name: 'สถานีกลางกรุงเทพอภิวัฒน์', unit: 'นสน.กภ.' },
+            { name: 'สถานีอยุธยา', unit: 'สดร.กท.' },
+            { name: 'สถานีบางปะอิน', unit: 'สดร.กท.' },
+            { name: 'สถานีเชียงราก', unit: 'สดร.กท.' },
+            { name: 'สถานีชุมทางฉะเชิงเทรา', unit: 'สดร.ฉท.' },
+            { name: 'สถานีอื่น ๆ ในเขต 1', unit: 'สดร.สม.' }
+        ];
+
+        let allRecords = [];
+        let stations = [];
+        let filteredRecords = [];
+        let revenueChartInstance = null;
+        let paxTrendChartInstance = null;
+        let pendingConfirmAction = null;
+
+        function getCloudUrl() {
+            return String(localStorage.getItem(CLOUD_URL_KEY) || '').trim();
+        }
+
+        function isCloudEnabled() {
+            return getCloudUrl().startsWith('https://');
+        }
+
+        function updateSyncModeBadge() {
+            const textEl = document.getElementById('syncModeText');
+            const dotEl = document.getElementById('syncModeDot');
+            const footerEl = document.getElementById('footerModeText');
+            if (isCloudEnabled()) {
+                textEl.textContent = 'เชื่อม Google Sheets แล้ว';
+                dotEl.className = 'w-2 h-2 rounded-full bg-cyan-300 animate-pulse';
+                footerEl.textContent = 'โหมดซิงก์ฐานข้อมูลกลาง (Google Sheets + Local Cache)';
+            } else {
+                textEl.textContent = 'LocalStorage พร้อมใช้งาน';
+                dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                footerEl.textContent = 'จัดเก็บข้อมูลอัตโนมัติในเบราว์เซอร์ (LocalStorage)';
+            }
+        }
+
+        async function cloudRequest(payload) {
+            const url = getCloudUrl();
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            return res.json();
+        }
+
+        async function syncFromCloud(notify = false) {
+            updateSyncModeBadge();
+            if (!isCloudEnabled()) {
+                if (notify) showToast('ยังไม่ได้ตั้งค่า Google Sheets URL (ใช้โหมด Local)', 'error');
+                return;
+            }
+            const icon = document.getElementById('syncIcon');
+            icon.classList.add('animate-spin');
+            try {
+                const res = await fetch(getCloudUrl());
+                const result = await res.json();
+                const rows = Array.isArray(result) ? result : (Array.isArray(result.data) ? result.data : null);
+                if (!rows) throw new Error(result.message || 'รูปแบบข้อมูลไม่ถูกต้อง');
+                allRecords = rows.map((r, i) => ({
+                    id: String(r.id || `cloud-${Date.now()}-${i}`),
+                    date: String(r.date || ''),
+                    station: String(r.station || ''),
+                    unit: String(r.unit || r.shift || 'สดร.กท.'),
+                    passengers: Math.max(0, parseInt(r.passengers, 10) || 0),
+                    revenue_thb: Math.max(0, parseFloat(r.revenue_thb) || 0),
+                    note: String(r.note || '')
+                }));
+                saveRecords();
+                refreshFilteredView();
+                if (notify) showToast('ซิงก์ข้อมูลจาก Google Sheets สำเร็จ');
+            } catch (err) {
+                console.error('Cloud sync failed:', err);
+                if (notify) showToast('ซิงก์ Google Sheets ไม่สำเร็จ (แสดงข้อมูล Local)', 'error');
+            } finally {
+                icon.classList.remove('animate-spin');
+            }
+        }
+
+        // --- ฟังก์ชันจัดการรายชื่อสถานี (LocalStorage) ---
+        function loadStations() {
+            try {
+                const raw = localStorage.getItem(STATIONS_KEY);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    // รองรับข้อมูลเก่าที่เป็น Array ของ String แปลงเป็น Object { name, unit }
+                    stations = parsed.map(item => {
+                        if (typeof item === 'string') {
+                            return { name: item.trim(), unit: 'สดร.กท.' };
+                        }
+                        return {
+                            name: String(item.name || '').trim(),
+                            unit: String(item.unit || 'สดร.กท.').trim()
+                        };
+                    }).filter(s => s.name);
+                } else {
+                    stations = DEFAULT_STATIONS.map(s => ({ ...s }));
+                    saveStations();
+                }
+            } catch (e) {
+                console.error('Failed to load stations:', e);
+                stations = DEFAULT_STATIONS.map(s => ({ ...s }));
+            }
+        }
+
+        function saveStations() {
+            localStorage.setItem(STATIONS_KEY, JSON.stringify(stations));
+        }
+
+        function renderStationOptions() {
+            const inputUnitVal = document.getElementById('inputUnit').value;
+            const filterUnitVal = document.getElementById('filterUnit').value || 'all';
+            const inputSelect = document.getElementById('inputStation');
+            const filterSelect = document.getElementById('filterStation');
+
+            const prevInputVal = inputSelect.value;
+            const prevFilterVal = filterSelect.value || 'all';
+
+            // 1. กรองรายชื่อสถานีในฟอร์มตามสังกัดที่เลือก
+            const inputStations = stations.filter(s => s.unit === inputUnitVal);
+            inputSelect.innerHTML = '';
+            if (inputStations.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = `-- ยังไม่มีสถานีในสังกัด ${inputUnitVal} --`;
+                inputSelect.appendChild(opt);
+            } else {
+                inputStations.forEach(st => {
+                    const opt = document.createElement('option');
+                    opt.value = st.name;
+                    opt.textContent = st.name;
+                    inputSelect.appendChild(opt);
+                });
+                if (inputStations.some(s => s.name === prevInputVal)) {
+                    inputSelect.value = prevInputVal;
+                }
+            }
+
+            // 2. กรองรายชื่อสถานีในตัวกรองตารางตามสังกัดที่เลือก
+            const filterStations = filterUnitVal === 'all'
+                ? stations
+                : stations.filter(s => s.unit === filterUnitVal);
+
+            filterSelect.innerHTML = '<option value="all">ทุกสถานีในเขต 1</option>';
+            filterStations.forEach(st => {
+                const opt = document.createElement('option');
+                opt.value = st.name;
+                opt.textContent = filterUnitVal === 'all' ? `${st.name} (${st.unit})` : st.name;
+                filterSelect.appendChild(opt);
+            });
+            if (prevFilterVal === 'all' || filterStations.some(s => s.name === prevFilterVal)) {
+                filterSelect.value = prevFilterVal;
+            } else {
+                filterSelect.value = 'all';
+            }
+        }
+
+        function renderStationListModal() {
+            const container = document.getElementById('stationListContainer');
+            container.innerHTML = '';
+
+            if (stations.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีรายชื่อสถานี</p>';
+                return;
+            }
+
+            stations.forEach(st => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70 gap-2';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-100 shrink-0">${st.unit}</span>
+                        <span class="text-sm font-medium text-slate-800 truncate">${st.name}</span>
+                    </div>
+                    <button type="button" class="btn-remove-station p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0" data-station="${st.name}" title="ลบสถานี">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                `;
+                container.appendChild(row);
+            });
+
+            lucide.createIcons();
+
+            document.querySelectorAll('.btn-remove-station').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.getAttribute('data-station');
+                    if (stations.length <= 1) {
+                        showToast('ต้องมีรายชื่อสถานีอย่างน้อย 1 แห่ง', 'error');
+                        return;
+                    }
+                    stations = stations.filter(s => s.name !== target);
+                    saveStations();
+                    renderStationOptions();
+                    renderStationListModal();
+                    refreshFilteredView();
+                    showToast(`ลบ "${target}" เรียบร้อยแล้ว`);
+                });
+            });
+        }
+
+        function openStationModal() {
+            document.getElementById('stationFormError').classList.add('hidden');
+            document.getElementById('newStationName').value = '';
+            // ตั้งค่าเริ่มต้นสังกัดใน Modal ให้ตรงกับที่เลือกอยู่ในฟอร์มหลัก
+            document.getElementById('newStationUnit').value = document.getElementById('inputUnit').value;
+            renderStationListModal();
+            const modal = document.getElementById('stationModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('newStationName').focus(), 50);
+        }
+
+        function closeStationModal() {
+            const modal = document.getElementById('stationModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // --- ฟังก์ชันช่วยจัดการวันที่และตัวเลข ---
+        function getTodayISO() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getPastDateISO(daysAgo) {
+            const d = new Date();
+            d.setDate(d.getDate() - daysAgo);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatDateThai(isoDate) {
+            const parts = String(isoDate || '').split('-');
+            if (parts.length !== 3) return isoDate;
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+        }
+
+        function formatNumber(num) {
+            return Number(num || 0).toLocaleString('th-TH', { maximumFractionDigits: 0 });
+        }
+
+        function formatCurrency(num) {
+            return '฿' + Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // --- การจัดเก็บข้อมูล (LocalStorage) ---
+        function loadRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                allRecords = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(allRecords)) allRecords = [];
+            } catch (e) {
+                console.error('Failed to load records:', e);
+                allRecords = [];
+            }
+        }
+
+        function saveRecords() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
+        }
+
+        // --- Toast & Modal ---
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = document.getElementById('toastIcon');
+            msgEl.textContent = message;
+
+            if (type === 'error') {
+                iconEl.setAttribute('data-lucide', 'alert-circle');
+                iconEl.className = 'w-4 h-4 text-red-400';
+            } else {
+                iconEl.setAttribute('data-lucide', 'check-circle-2');
+                iconEl.className = 'w-4 h-4 text-emerald-400';
+            }
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2800);
+        }
+
+        function openConfirmModal(title, desc, confirmLabel, onConfirm) {
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalDesc').textContent = desc;
+            document.getElementById('btnModalConfirm').textContent = confirmLabel;
+            pendingConfirmAction = onConfirm;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            pendingConfirmAction = null;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // --- กรองและรีเฟรชหน้าจอทั้งหมด ---
+        function refreshFilteredView() {
+            const unitFilter = document.getElementById('filterUnit').value;
+            const stationFilter = document.getElementById('filterStation').value;
+            const monthFilter = document.getElementById('filterMonth').value;
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+            filteredRecords = allRecords
+                .filter(r => {
+                    const unitVal = r.unit || r.shift || '';
+                    const matchUnit = unitFilter === 'all' || unitVal === unitFilter;
+                    const matchStation = stationFilter === 'all' || r.station === stationFilter;
+                    const matchMonth = !monthFilter || String(r.date || '').startsWith(monthFilter);
+                    const matchQuery = !query ||
+                        String(r.note || '').toLowerCase().includes(query) ||
+                        String(unitVal).toLowerCase().includes(query) ||
+                        String(r.station || '').toLowerCase().includes(query);
+                    return matchUnit && matchStation && matchMonth && matchQuery;
+                })
+                .sort((a, b) => b.date.localeCompare(a.date));
+
+            updateKPIs();
+            renderCharts();
+            renderTable();
+        }
+
+        // --- อัปเดต Summary KPI Cards ---
+        function updateKPIs() {
+            const today = getTodayISO();
+            let paxSum = 0;
+            let revSum = 0;
+            let todayPax = 0;
+            let todayRev = 0;
+            const revByStation = {};
+
+            filteredRecords.forEach(r => {
+                const pax = Number(r.passengers) || 0;
+                const rev = Number(r.revenue_thb) || 0;
+                paxSum += pax;
+                revSum += rev;
+                revByStation[r.station] = (revByStation[r.station] || 0) + rev;
+            });
+
+            allRecords.forEach(r => {
+                if (r.date === today) {
+                    todayPax += Number(r.passengers) || 0;
+                    todayRev += Number(r.revenue_thb) || 0;
+                }
+            });
+
+            document.getElementById('kpiTotalPax').textContent = formatNumber(paxSum);
+            document.getElementById('kpiTotalRecords').textContent = `จาก ${formatNumber(filteredRecords.length)} รายการ`;
+            document.getElementById('kpiTotalRevenue').textContent = formatCurrency(revSum);
+            document.getElementById('kpiAvgFare').textContent = paxSum > 0
+                ? `เฉลี่ย ${formatCurrency(revSum / paxSum)} / คน`
+                : 'เฉลี่ย ฿0.00 / คน';
+
+            document.getElementById('kpiTodayPax').textContent = formatNumber(todayPax);
+            document.getElementById('kpiTodayRevenue').textContent = `รายได้ ${formatCurrency(todayRev)}`;
+
+            let topStation = '-';
+            let topRev = 0;
+            Object.entries(revByStation).forEach(([station, rev]) => {
+                if (rev > topRev) {
+                    topRev = rev;
+                    topStation = station;
+                }
+            });
+
+            document.getElementById('kpiTopStation').textContent = topRev > 0 ? topStation : '-';
+            document.getElementById('kpiTopStationRev').textContent = formatCurrency(topRev);
+        }
+
+        // --- วาดกราฟ Chart.js ---
+        function renderCharts() {
+            // 1. กราฟแท่ง: รายได้แยกตามสถานี
+            const revByStation = {};
+            filteredRecords.forEach(r => {
+                revByStation[r.station] = (revByStation[r.station] || 0) + (Number(r.revenue_thb) || 0);
+            });
+
+            const stationLabels = Object.keys(revByStation);
+            const stationValues = stationLabels.map(k => Number(revByStation[k].toFixed(2)));
+            const revEmptyEl = document.getElementById('revenueChartEmpty');
+            const revCanvas = document.getElementById('revenueChart');
+
+            if (stationLabels.length === 0) {
+                revEmptyEl.classList.remove('hidden');
+                revCanvas.classList.add('opacity-20');
+            } else {
+                revEmptyEl.classList.add('hidden');
+                revCanvas.classList.remove('opacity-20');
+            }
+
+            if (revenueChartInstance) {
+                revenueChartInstance.data.labels = stationLabels;
+                revenueChartInstance.data.datasets[0].data = stationValues;
+                revenueChartInstance.update();
+            } else {
+                revenueChartInstance = new Chart(revCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: stationLabels,
+                        datasets: [{
+                            label: 'รายได้ (บาท)',
+                            data: stationValues,
+                            backgroundColor: '#312e81',
+                            hoverBackgroundColor: '#059669',
+                            borderRadius: 6,
+                            maxBarThickness: 40
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                bodyFont: { family: 'Prompt, sans-serif' },
+                                titleFont: { family: 'Prompt, sans-serif' },
+                                callbacks: {
+                                    label: ctx => ` ${formatCurrency(ctx.raw)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { font: { family: 'Inter, sans-serif', size: 11 } }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { font: { family: 'Prompt, sans-serif', size: 11 } }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 2. กราฟเส้น: แนวโน้มผู้โดยสาร 7 วันย้อนหลัง
+            const daysLabels = [];
+            const dayPaxValues = [];
+            for (let i = 6; i >= 0; i--) {
+                const iso = getPastDateISO(i);
+                daysLabels.push(formatDateThai(iso));
+                const sum = filteredRecords
+                    .filter(r => r.date === iso)
+                    .reduce((acc, cur) => acc + (Number(cur.passengers) || 0), 0);
+                dayPaxValues.push(sum);
+            }
+
+            const trendCanvas = document.getElementById('paxTrendChart');
+            if (paxTrendChartInstance) {
+                paxTrendChartInstance.data.labels = daysLabels;
+                paxTrendChartInstance.data.datasets[0].data = dayPaxValues;
+                paxTrendChartInstance.update();
+            } else {
+                paxTrendChartInstance = new Chart(trendCanvas, {
+                    type: 'line',
+                    data: {
+                        labels: daysLabels,
+                        datasets: [{
+                            label: 'ผู้โดยสาร (คน)',
+                            data: dayPaxValues,
+                            borderColor: '#059669',
+                            backgroundColor: 'rgba(5, 150, 105, 0.12)',
+                            borderWidth: 2.5,
+                            pointBackgroundColor: '#312e81',
+                            pointRadius: 4,
+                            fill: true,
+                            tension: 0.3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                bodyFont: { family: 'Prompt, sans-serif' },
+                                titleFont: { family: 'Prompt, sans-serif' },
+                                callbacks: {
+                                    label: ctx => ` ${formatNumber(ctx.raw)} คน`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { font: { family: 'Inter, sans-serif', size: 11 } }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { font: { family: 'Prompt, sans-serif', size: 11 } }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // --- แสดงตารางรายการสถิติ ---
+        function renderTable() {
+            const tbody = document.getElementById('statsTableBody');
+            const emptyEl = document.getElementById('tableEmptyState');
+            tbody.innerHTML = '';
+
+            if (filteredRecords.length === 0) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            filteredRecords.forEach(r => {
+                const unitDisplay = r.unit || r.shift || '-';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/90 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-5 whitespace-nowrap text-slate-700 font-medium">${formatDateThai(r.date)}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap font-semibold text-indigo-900">${r.station}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-100">${unitDisplay}</span>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap text-right font-semibold text-slate-900">${formatNumber(r.passengers)}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap text-right font-semibold text-emerald-700">${formatCurrency(r.revenue_thb)}</td>
+                    <td class="py-3.5 px-4 text-slate-500 max-w-xs truncate" title="${r.note || ''}">${r.note || '-'}</td>
+                    <td class="py-3.5 px-5 whitespace-nowrap text-center">
+                        <div class="inline-flex items-center gap-1">
+                            <button type="button" class="btn-edit p-1.5 text-slate-400 hover:text-indigo-900 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer" data-id="${r.id}" title="แก้ไขรายการ">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" class="btn-delete p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" data-id="${r.id}" title="ลบรายการ">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            lucide.createIcons();
+
+            document.querySelectorAll('.btn-edit').forEach(btn => {
+                btn.addEventListener('click', () => startEditRecord(btn.getAttribute('data-id')));
+            });
+            document.querySelectorAll('.btn-delete').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-id');
+                    openConfirmModal(
+                        'ยืนยันการลบรายการ?',
+                        'คุณต้องการลบรายการสถิตินี้ออกจากระบบใช่หรือไม่',
+                        'ลบรายการ',
+                        () => {
+                            allRecords = allRecords.filter(item => item.id !== id);
+                            if (document.getElementById('editRecordId').value === id) resetForm();
+                            saveRecords();
+                            refreshFilteredView();
+                            showToast('ลบรายการเรียบร้อยแล้ว');
+                        }
+                    );
+                });
+            });
+        }
+
+        // --- โหมดแก้ไขรายการ ---
+        function startEditRecord(id) {
+            const rec = allRecords.find(r => r.id === id);
+            if (!rec) return;
+
+            document.getElementById('editRecordId').value = rec.id;
+            document.getElementById('inputDate').value = rec.date;
+            document.getElementById('inputUnit').value = rec.unit || rec.shift || 'สดร.กท.';
+            renderStationOptions();
+            document.getElementById('inputStation').value = rec.station;
+            document.getElementById('inputPassengers').value = rec.passengers;
+            document.getElementById('inputRevenue').value = rec.revenue_thb;
+            document.getElementById('inputNote').value = rec.note || '';
+
+            document.getElementById('formTitle').textContent = 'แก้ไขรายการสถิติ';
+            document.getElementById('btnSubmitText').textContent = 'บันทึกการแก้ไข';
+            document.getElementById('btnCancelEdit').classList.remove('hidden');
+            document.getElementById('btnSubmit').classList.remove('bg-indigo-900', 'hover:bg-indigo-800');
+            document.getElementById('btnSubmit').classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetForm() {
+            document.getElementById('editRecordId').value = '';
+            document.getElementById('inputDate').value = getTodayISO();
+            document.getElementById('inputUnit').value = 'สดร.กท.';
+            document.getElementById('inputPassengers').value = '';
+            document.getElementById('inputRevenue').value = '';
+            document.getElementById('inputNote').value = '';
+
+            document.getElementById('formTitle').textContent = 'บันทึกสถิติประจำวัน';
+            document.getElementById('btnSubmitText').textContent = 'บันทึกสถิติ';
+            document.getElementById('btnCancelEdit').classList.add('hidden');
+            document.getElementById('btnSubmit').classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+            document.getElementById('btnSubmit').classList.add('bg-indigo-900', 'hover:bg-indigo-800');
+        }
+
+        // --- ส่งออก CSV (UTF-8 BOM รองรับภาษาไทยใน Excel) ---
+        function exportToCSV() {
+            if (filteredRecords.length === 0) {
+                showToast('ไม่มีข้อมูลสำหรับส่งออก', 'error');
+                return;
+            }
+            const headers = ['วันที่', 'สถานี', 'สังกัด', 'จำนวนผู้โดยสาร (คน)', 'รายได้ (บาท)', 'หมายเหตุ'];
+            const lines = [headers.join(',')];
+            filteredRecords.forEach(r => {
+                const unitVal = r.unit || r.shift || '';
+                const row = [
+                    r.date,
+                    `"${String(r.station || '').replace(/"/g, '""')}"`,
+                    `"${String(unitVal).replace(/"/g, '""')}"`,
+                    Number(r.passengers) || 0,
+                    Number(r.revenue_thb || 0).toFixed(2),
+                    `"${String(r.note || '').replace(/"/g, '""')}"`
+                ];
+                lines.push(row.join(','));
+            });
+
+            const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `srt_zone1_stats_${getTodayISO()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว');
+        }
+
+        // --- ส่งออก / นำเข้า JSON ข้ามแพลตฟอร์ม ---
+        function exportToJSON() {
+            const payload = {
+                app: 'srt_zone1_stats',
+                version: 1,
+                exported_at: new Date().toISOString(),
+                stations,
+                records: allRecords
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `srt_zone1_backup_${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ส่งออกไฟล์สำรอง JSON เรียบร้อยแล้ว');
+        }
+
+        function importFromJSONFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || '{}'));
+                    const incomingRecords = Array.isArray(parsed) ? parsed : parsed.records;
+                    if (!Array.isArray(incomingRecords)) {
+                        showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
+                        return;
+                    }
+
+                    const normalizedRecords = incomingRecords
+                        .filter(r => r && r.date && r.station)
+                        .map((r, idx) => ({
+                            id: String(r.id || `imp-${Date.now()}-${idx}`),
+                            date: String(r.date),
+                            unit: String(r.unit || r.shift || 'สดร.กท.'),
+                            station: String(r.station),
+                            passengers: Math.max(0, parseInt(r.passengers, 10) || 0),
+                            revenue_thb: Math.max(0, parseFloat(r.revenue_thb) || 0),
+                            note: String(r.note || '')
+                        }));
+
+                    if (Array.isArray(parsed.stations) && parsed.stations.length > 0) {
+                        const map = new Map();
+                        stations.forEach(s => map.set(s.name, s));
+                        parsed.stations.forEach(s => {
+                            if (typeof s === 'string' && s.trim()) {
+                                map.set(s.trim(), { name: s.trim(), unit: 'สดร.กท.' });
+                            } else if (s && s.name) {
+                                map.set(String(s.name).trim(), {
+                                    name: String(s.name).trim(),
+                                    unit: String(s.unit || 'สดร.กท.').trim()
+                                });
+                            }
+                        });
+                        stations = Array.from(map.values());
+                        saveStations();
+                        renderStationOptions();
+                    }
+
+                    const existingIds = new Set(allRecords.map(r => r.id));
+                    let addedCount = 0;
+                    normalizedRecords.forEach(r => {
+                        if (!existingIds.has(r.id)) {
+                            allRecords.push(r);
+                            existingIds.add(r.id);
+                            addedCount++;
+                        }
+                    });
+
+                    saveRecords();
+                    refreshFilteredView();
+                    showToast(`นำเข้าข้อมูลสำเร็จ (${addedCount} รายการใหม่)`);
+                } catch (err) {
+                    console.error('JSON import error:', err);
+                    showToast('ไม่สามารถอ่านไฟล์ JSON ได้', 'error');
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // --- ลงทะเบียน PWA Manifest & Service Worker แบบปลอดภัย ---
+        function setupCrossPlatformPWA() {
+            const statusEl = document.getElementById('pwaStatusText');
+            const isSecureHttp = window.location.protocol === 'https:' || window.location.hostname === 'localhost';
+
+            try {
+                const manifest = {
+                    name: 'สถิติผู้โดยสารและรายได้ · กองจัดการเดินรถเขต 1',
+                    short_name: 'สถิติ เขต 1',
+                    display: 'standalone',
+                    start_url: '.',
+                    background_color: '#f8fafc',
+                    theme_color: '#312e81'
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = URL.createObjectURL(blob);
+                document.head.appendChild(link);
+            } catch (e) {
+                console.warn('Manifest injection skipped:', e);
+            }
+
+            if (!isSecureHttp || !('serviceWorker' in navigator)) {
+                statusEl.textContent = 'โหมดไฟล์/พรีวิว: ใช้งานได้ทันที แต่การติดตั้ง PWA เต็มรูปแบบต้องเปิดผ่าน HTTPS หรือ Hosting';
+                return;
+            }
+
+            const swCode = `
+                const CACHE_NAME = 'srt-zone1-v1';
+                self.addEventListener('install', e => self.skipWaiting());
+                self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+                self.addEventListener('fetch', e => {
+                    if (e.request.method !== 'GET') return;
+                    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+
+            navigator.serviceWorker.register(swUrl)
+                .then(() => {
+                    statusEl.textContent = 'พร้อมติดตั้งเป็นแอป (PWA) บนเบราว์เซอร์ที่รองรับ HTTPS แล้ว';
+                })
+                .catch(() => {
+                    statusEl.textContent = 'เปิดใช้งานผ่านเว็บได้ปกติ (สภาพแวดล้อมปัจจุบันไม่อนุญาตให้ลงทะเบียน Service Worker)';
+                });
+        }
+
+        // --- เริ่มต้นการทำงาน ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            setupCrossPlatformPWA();
+            document.getElementById('inputDate').value = getTodayISO();
+            loadStations();
+            renderStationOptions();
+            loadRecords();
+            refreshFilteredView();
+
+            // Event: จัดการ/เพิ่มรายชื่อสถานี
+            document.getElementById('btnManageStations').addEventListener('click', openStationModal);
+            document.getElementById('btnQuickAddStation').addEventListener('click', openStationModal);
+            document.getElementById('btnCloseStationModal').addEventListener('click', closeStationModal);
+            document.getElementById('btnDoneStationModal').addEventListener('click', closeStationModal);
+
+            document.getElementById('addStationForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const input = document.getElementById('newStationName');
+                const unitSelect = document.getElementById('newStationUnit');
+                const errEl = document.getElementById('stationFormError');
+                const name = input.value.trim();
+                const unit = unitSelect.value;
+
+                if (!name) {
+                    errEl.textContent = 'กรุณากรอกชื่อสถานี';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (stations.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+                    errEl.textContent = `มีสถานี "${name}" อยู่ในรายการแล้ว`;
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+
+                errEl.classList.add('hidden');
+                stations.push({ name, unit });
+                saveStations();
+                document.getElementById('inputUnit').value = unit;
+                renderStationOptions();
+                document.getElementById('inputStation').value = name;
+                renderStationListModal();
+                input.value = '';
+                showToast(`เพิ่ม "${name}" ในสังกัด ${unit} เรียบร้อยแล้ว`);
+            });
+
+            // Event: เมื่อเปลี่ยนสังกัดในฟอร์ม ให้กรองสถานีอัตโนมัติ
+            document.getElementById('inputUnit').addEventListener('change', renderStationOptions);
+
+            // Event: ซิงก์และตั้งค่า Google Sheets
+            document.getElementById('btnSyncCloud').addEventListener('click', () => syncFromCloud(true));
+            const cloudModal = document.getElementById('cloudModal');
+            const cloudResultEl = document.getElementById('cloudTestResult');
+            document.getElementById('btnCloudSettings').addEventListener('click', () => {
+                document.getElementById('inputCloudUrl').value = getCloudUrl();
+                cloudResultEl.classList.add('hidden');
+                cloudModal.classList.remove('hidden');
+                cloudModal.classList.add('flex');
+                lucide.createIcons();
+            });
+            const closeCloudModal = () => {
+                cloudModal.classList.add('hidden');
+                cloudModal.classList.remove('flex');
+            };
+            document.getElementById('btnCloseCloudModal').addEventListener('click', closeCloudModal);
+            document.getElementById('btnUseLocalOnly').addEventListener('click', () => {
+                localStorage.setItem(CLOUD_URL_KEY, '');
+                updateSyncModeBadge();
+                closeCloudModal();
+                showToast('สลับกลับไปใช้ LocalStorage แล้ว');
+            });
+            document.getElementById('btnTestCloud').addEventListener('click', async () => {
+                const url = document.getElementById('inputCloudUrl').value.trim();
+                if (!url.startsWith('https://')) {
+                    cloudResultEl.textContent = 'กรุณากรอก URL ที่ขึ้นต้นด้วย https://';
+                    cloudResultEl.className = 'text-xs text-red-600 block';
+                    return;
+                }
+                cloudResultEl.textContent = 'กำลังทดสอบการเชื่อมต่อ...';
+                cloudResultEl.className = 'text-xs text-slate-500 block';
+                try {
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    const count = Array.isArray(data) ? data.length : (Array.isArray(data.data) ? data.data.length : 0);
+                    cloudResultEl.textContent = `เชื่อมต่อสำเร็จ (พบ ${count} รายการในชีต)`;
+                    cloudResultEl.className = 'text-xs text-emerald-700 font-medium block';
+                } catch (e) {
+                    cloudResultEl.textContent = 'เชื่อมต่อไม่ได้ กรุณาตรวจสอบสิทธิ์ Web App (Anyone / องค์กร)';
+                    cloudResultEl.className = 'text-xs text-red-600 block';
+                }
+            });
+            document.getElementById('btnSaveCloudUrl').addEventListener('click', async () => {
+                const url = document.getElementById('inputCloudUrl').value.trim();
+                if (url && !url.startsWith('https://')) {
+                    cloudResultEl.textContent = 'กรุณากรอก URL ที่ขึ้นต้นด้วย https://';
+                    cloudResultEl.className = 'text-xs text-red-600 block';
+                    return;
+                }
+                localStorage.setItem(CLOUD_URL_KEY, url);
+                closeCloudModal();
+                await syncFromCloud(true);
+            });
+
+            // Event: บันทึกหรือแก้ไขข้อมูลสถิติ
+            document.getElementById('statsForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                const editId = document.getElementById('editRecordId').value;
+                const date = document.getElementById('inputDate').value;
+                const unit = document.getElementById('inputUnit').value;
+                const station = document.getElementById('inputStation').value;
+                const passengers = parseInt(document.getElementById('inputPassengers').value, 10);
+                const revenue_thb = parseFloat(document.getElementById('inputRevenue').value);
+                const note = document.getElementById('inputNote').value.trim();
+
+                if (!date || !station || isNaN(passengers) || passengers < 0 || isNaN(revenue_thb) || revenue_thb < 0) {
+                    showToast('กรุณากรอกข้อมูลให้ถูกต้อง', 'error');
+                    return;
+                }
+
+                const recordPayload = {
+                    id: editId || ('rec-' + Date.now()),
+                    date,
+                    unit,
+                    station,
+                    passengers,
+                    revenue_thb,
+                    note
+                };
+
+                if (editId) {
+                    const idx = allRecords.findIndex(r => r.id === editId);
+                    if (idx !== -1) allRecords[idx] = { ...allRecords[idx], ...recordPayload };
+                } else {
+                    allRecords.unshift(recordPayload);
+                }
+
+                saveRecords();
+                resetForm();
+                refreshFilteredView();
+
+                if (isCloudEnabled()) {
+                    try {
+                        await cloudRequest({ action: editId ? 'update' : 'add', record: recordPayload });
+                        showToast(editId ? 'อัปเดตข้อมูลและซิงก์ชีตแล้ว' : 'บันทึกลง Google Sheets แล้ว');
+                    } catch (err) {
+                        console.error('Cloud save error:', err);
+                        showToast('บันทึกในเครื่องแล้ว แต่ซิงก์ชีตไม่สำเร็จ', 'error');
+                    }
+                } else {
+                    showToast(editId ? 'บันทึกการแก้ไขเรียบร้อยแล้ว' : 'บันทึกสถิติเรียบร้อยแล้ว');
+                }
+            });
+
+            document.getElementById('btnCancelEdit').addEventListener('click', resetForm);
+
+            // Event: ตัวกรองและค้นหา
+            document.getElementById('filterUnit').addEventListener('change', () => {
+                renderStationOptions();
+                refreshFilteredView();
+            });
+            document.getElementById('filterStation').addEventListener('change', refreshFilteredView);
+            document.getElementById('filterMonth').addEventListener('change', refreshFilteredView);
+            document.getElementById('searchInput').addEventListener('input', refreshFilteredView);
+
+            // Event: ปุ่มส่งออก CSV
+            document.getElementById('btnExportCSV').addEventListener('click', exportToCSV);
+
+            // Event: Modal พกพาข้ามแพลตฟอร์ม (JSON & PWA)
+            const portabilityModal = document.getElementById('portabilityModal');
+            document.getElementById('btnPortability').addEventListener('click', () => {
+                portabilityModal.classList.remove('hidden');
+                portabilityModal.classList.add('flex');
+                lucide.createIcons();
+            });
+            const closePortability = () => {
+                portabilityModal.classList.add('hidden');
+                portabilityModal.classList.remove('flex');
+            };
+            document.getElementById('btnClosePortability').addEventListener('click', closePortability);
+            document.getElementById('btnDonePortability').addEventListener('click', closePortability);
+            document.getElementById('btnExportJSON').addEventListener('click', exportToJSON);
+            document.getElementById('inputImportJSON').addEventListener('change', e => {
+                const file = e.target.files && e.target.files[0];
+                importFromJSONFile(file);
+                e.target.value = '';
+            });
+
+            // Event: ปุ่มล้างข้อมูลทั้งหมด
+            document.getElementById('btnClearAll').addEventListener('click', () => {
+                if (allRecords.length === 0) {
+                    showToast('ไม่มีข้อมูลให้ล้าง', 'error');
+                    return;
+                }
+                openConfirmModal(
+                    'ยืนยันการล้างข้อมูลทั้งหมด?',
+                    `ข้อมูลสถิติทั้งหมด ${allRecords.length} รายการจะถูกลบออกจากเครื่องนี้ถาวร`,
+                    'ล้างข้อมูลทั้งหมด',
+                    () => {
+                        allRecords = [];
+                        saveRecords();
+                        resetForm();
+                        refreshFilteredView();
+                        showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว');
+                    }
+                );
+            });
+
+            // Event: ปุ่ม Modal ยืนยัน
+            document.getElementById('btnModalCancel').addEventListener('click', closeConfirmModal);
+            document.getElementById('btnModalConfirm').addEventListener('click', async () => {
+                if (typeof pendingConfirmAction === 'function') await pendingConfirmAction();
+                closeConfirmModal();
+            });
+
+            updateSyncModeBadge();
+            if (isCloudEnabled()) syncFromCloud(false);
+        });
+    </script>
+</body>
+</html>
